@@ -90,7 +90,7 @@ def choose_cost_weight(scores, costs, nodes, labels, validation, z0):
     for weight in WEIGHTS:
         adjusted = rank - weight * cost_rank
         chosen = indices[select_region_indices(adjusted[indices], nodes[indices], k, "hard_disjoint")]
-        trials.append({"weight": weight, "gain": float(labels[chosen].mean()),
+        trials.append({"weight": weight, "gain": float(labels[np.sort(chosen)].astype(np.float64).mean()),
                        "cost": float(costs[chosen].sum()), "ids": chosen.tolist()})
     eligible = [row for row in trials if row["cost"] <= cap]
     best = (max(eligible, key=lambda r: (r["gain"], -r["cost"], -r["weight"])) if eligible

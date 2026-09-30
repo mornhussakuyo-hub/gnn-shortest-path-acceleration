@@ -78,7 +78,7 @@
     "reason": "RoutingKit integer weights incompatible with frozen floating metric; no silent rounding or homemade implementation labeled mature baseline"
   },
   "inputs": {
-    "scripts/run_paper_supplement.py": "f75dcc1fc74f0de60cc64f097e8a7aa8b8ffea432cd454cb5e2a33e5babf3d2d",
+    "scripts/run_paper_supplement.py": "4b12c50ecedf0de29a4933cd01e67264c782bb1846a9f8a9402918ce162542b3",
     "scripts/train_demand_field_nbfnet.py": "18ca9f5faaa52c6bf0970e2ed52192f453cebf554501063218b08f200f909630",
     "scripts/export_g3_full_predictions.py": "e099961b1da28f79520d93c524f2155eb9ecf8228635824ffd45a93d08a0c29b",
     "cpp/aic_cpp_online_benchmark.cpp": "048953ad991113091559e96b4e6cc4a8cc0997ba124994f9319aa83091eae8e1",

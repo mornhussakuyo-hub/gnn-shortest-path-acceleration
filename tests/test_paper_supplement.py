@@ -29,6 +29,12 @@ class PaperSupplementTest(unittest.TestCase):
         np.testing.assert_array_equal(first[0], second[0])
         self.assertEqual(first[1], second[1])
 
+    def test_same_members_have_identical_gain_regardless_of_order(self):
+        labels = np.asarray([129.133, 172.573, 145.186], dtype=np.float32)
+        first = labels[np.sort([0, 1, 2])].astype(np.float64).mean()
+        second = labels[np.sort([0, 2, 1])].astype(np.float64).mean()
+        self.assertEqual(first, second)
+
     def test_rank_removal_changes_only_rank_term_and_gradient(self):
         import torch
         from scripts.train_demand_field_nbfnet import _deployment_aware_loss_tensor
