@@ -120,6 +120,7 @@ class DeploymentObjective:
     validation_z0_spearman: float
     cost_source: str
     cost_source_sha256: str
+    global_rank_weight: float = 1.0
 
     def metadata(self) -> dict[str, object]:
         return {
@@ -131,6 +132,7 @@ class DeploymentObjective:
             "topk_gain_weight": self.topk_gain_weight,
             "budget_weight": self.budget_weight,
             "conflict_weight": self.conflict_weight,
+            "global_rank_weight": self.global_rank_weight,
             "shortcut_budget_ratio": self.shortcut_budget_ratio,
             "spearman_tolerance": self.spearman_tolerance,
             "train_soft_budget": self.train_soft_budget,
@@ -186,6 +188,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--deployment-topk-gain-weight", type=float, default=0.25)
     parser.add_argument("--deployment-budget-weight", type=float, default=1.0)
     parser.add_argument("--deployment-conflict-weight", type=float, default=0.10)
+    parser.add_argument("--deployment-global-rank-weight", type=float, default=1.0)
     parser.add_argument("--deployment-shortcut-budget-ratio", type=float, default=1.0)
     parser.add_argument("--deployment-spearman-tolerance", type=float, default=0.005)
     parser.add_argument(
@@ -303,6 +306,7 @@ def main() -> None:
                 args.deployment_topk_gain_weight,
                 args.deployment_budget_weight,
                 args.deployment_conflict_weight,
+                args.deployment_global_rank_weight,
                 args.deployment_spearman_tolerance,
             )
         ):
@@ -363,6 +367,7 @@ def main() -> None:
             topk_gain_weight=args.deployment_topk_gain_weight,
             budget_weight=args.deployment_budget_weight,
             conflict_weight=args.deployment_conflict_weight,
+            global_rank_weight=args.deployment_global_rank_weight,
             shortcut_budget_ratio=args.deployment_shortcut_budget_ratio,
             spearman_tolerance=args.deployment_spearman_tolerance,
         )
@@ -726,6 +731,7 @@ def _prepare_deployment_objective(
     conflict_weight: float,
     shortcut_budget_ratio: float,
     spearman_tolerance: float,
+    global_rank_weight: float = 1.0,
 ) -> DeploymentObjective:
     if "fixed_prior" not in tensors:
         raise ValueError("deployment objective requires a fixed prior")
@@ -806,6 +812,7 @@ def _prepare_deployment_objective(
         ),
         cost_source=_display_path(cost_labels),
         cost_source_sha256=_sha256(cost_labels),
+        global_rank_weight=global_rank_weight,
     )
 
 
@@ -1144,6 +1151,7 @@ def _train_one_seed(
                 topk_gain_weight=deployment_objective.topk_gain_weight,
                 budget_weight=deployment_objective.budget_weight,
                 conflict_weight=deployment_objective.conflict_weight,
+                global_rank_weight=deployment_objective.global_rank_weight,
                 soft_rank_temperature=soft_rank_temperature,
             )
         )
@@ -1159,6 +1167,7 @@ def _train_one_seed(
                 topk_gain_weight=deployment_objective.topk_gain_weight,
                 budget_weight=deployment_objective.budget_weight,
                 conflict_weight=deployment_objective.conflict_weight,
+                global_rank_weight=deployment_objective.global_rank_weight,
                 soft_rank_temperature=soft_rank_temperature,
             )
         )
@@ -1344,6 +1353,7 @@ def _train_one_seed(
                         topk_gain_weight=deployment_objective.topk_gain_weight,
                         budget_weight=deployment_objective.budget_weight,
                         conflict_weight=deployment_objective.conflict_weight,
+                        global_rank_weight=deployment_objective.global_rank_weight,
                         soft_rank_temperature=soft_rank_temperature,
                     )
                 )
@@ -1453,6 +1463,7 @@ def _train_one_seed(
                         topk_gain_weight=deployment_objective.topk_gain_weight,
                         budget_weight=deployment_objective.budget_weight,
                         conflict_weight=deployment_objective.conflict_weight,
+                        global_rank_weight=deployment_objective.global_rank_weight,
                         soft_rank_temperature=soft_rank_temperature,
                     )
                 )
@@ -2015,6 +2026,7 @@ def _deployment_aware_loss_tensor(
     budget_weight: float,
     conflict_weight: float,
     soft_rank_temperature: float,
+    global_rank_weight: float = 1.0,
 ) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
     if prediction.ndim != 1 or target.shape != prediction.shape:
         raise ValueError("deployment prediction and target must be aligned vectors")
@@ -2024,7 +2036,9 @@ def _deployment_aware_loss_tensor(
         raise ValueError("conflict matrix must align with deployment prediction")
     if soft_budget <= 0.0:
         raise ValueError("soft shortcut budget must be positive")
-    if any(weight < 0.0 for weight in (topk_gain_weight, budget_weight, conflict_weight)):
+    if any(not np.isfinite(weight) or weight < 0.0 for weight in (
+        topk_gain_weight, budget_weight, conflict_weight, global_rank_weight
+    )):
         raise ValueError("deployment loss weights must be non-negative")
     weights = _soft_topk_weights(prediction, top_k, temperature)
     weight_sum = weights.sum().clamp_min(1.0e-6)
@@ -2046,7 +2060,7 @@ def _deployment_aware_loss_tensor(
     all_pair_mass = (0.5 * weight_sum * (weight_sum - 1.0)).clamp_min(1.0)
     conflict_penalty = conflicting_pair_mass / all_pair_mass
     total = (
-        global_rank_loss
+        global_rank_weight * global_rank_loss
         - topk_gain_weight * soft_topk_gain
         + budget_weight * budget_penalty
         + conflict_weight * conflict_penalty

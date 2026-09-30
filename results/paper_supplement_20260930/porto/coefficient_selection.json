@@ -1,0 +1,76 @@
+{
+  "z0": {
+    "selected_weight": 0.1,
+    "validation_budget": 1046.0,
+    "fallback_minimum_cost": false,
+    "trials": [
+      {
+        "weight": 0.0,
+        "gain": 148.9641571044922,
+        "cost": 1046.0,
+        "ids": [
+          1003,
+          209,
+          696
+        ]
+      },
+      {
+        "weight": 0.1,
+        "gain": 148.96417236328125,
+        "cost": 1046.0,
+        "ids": [
+          1003,
+          696,
+          209
+        ]
+      },
+      {
+        "weight": 0.3,
+        "gain": 126.63849639892578,
+        "cost": 764.0,
+        "ids": [
+          1003,
+          696,
+          151
+        ]
+      }
+    ]
+  },
+  "proxy": {
+    "selected_weight": 0.1,
+    "validation_budget": 1046.0,
+    "fallback_minimum_cost": false,
+    "trials": [
+      {
+        "weight": 0.0,
+        "gain": 150.44732666015625,
+        "cost": 1404.0,
+        "ids": [
+          424,
+          669,
+          229
+        ]
+      },
+      {
+        "weight": 0.1,
+        "gain": 159.6078338623047,
+        "cost": 754.0,
+        "ids": [
+          424,
+          1093,
+          229
+        ]
+      },
+      {
+        "weight": 0.3,
+        "gain": 143.6584930419922,
+        "cost": 526.0,
+        "ids": [
+          424,
+          1093,
+          291
+        ]
+      }
+    ]
+  }
+}

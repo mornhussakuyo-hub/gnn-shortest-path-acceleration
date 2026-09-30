@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstring>
 #include <fstream>
+#include <filesystem>
 #include <iomanip>
 #include <iostream>
 #include <limits>
@@ -441,6 +442,43 @@ struct CompressionIndex {
     std::uint64_t internal_node_count{};
 };
 
+template <class T>
+void save_vector(std::ofstream& out, const std::vector<T>& values) {
+    const std::uint64_t size = values.size();
+    out.write(reinterpret_cast<const char*>(&size), sizeof(size));
+    out.write(reinterpret_cast<const char*>(values.data()), sizeof(T) * values.size());
+}
+
+void save_graph(std::ofstream& out, const Graph& graph) {
+    save_vector(out, graph.node_ids);
+    save_vector(out, graph.active);
+    for (const auto* adjacency : {&graph.out, &graph.in}) {
+        for (const auto& edges : *adjacency) {
+            const std::uint64_t count = edges.size();
+            out.write(reinterpret_cast<const char*>(&count), sizeof(count));
+            for (const auto& edge : edges) {
+                out.write(reinterpret_cast<const char*>(&edge.to), sizeof(edge.to));
+                out.write(reinterpret_cast<const char*>(&edge.weight), sizeof(edge.weight));
+            }
+        }
+    }
+}
+
+void save_index(const std::string& path, const CompressionIndex& index) {
+    std::ofstream out(path, std::ios::binary);
+    save_graph(out, index.graph);
+    save_vector(out, index.node_state);
+    save_vector(out, index.node_region);
+    const std::uint64_t count = index.regions.size();
+    out.write(reinterpret_cast<const char*>(&count), sizeof(count));
+    for (const auto& region : index.regions) {
+        out.write(reinterpret_cast<const char*>(&region.id), sizeof(region.id));
+        save_vector(out, region.nodes);
+        save_vector(out, region.boundaries);
+    }
+    if (!out) throw std::runtime_error("cannot serialize index: " + path);
+}
+
 void append_minimum_edges(std::vector<std::vector<Edge>>& adjacency) {
     for (auto& edges : adjacency) {
         std::sort(edges.begin(), edges.end(), [](const Edge& left, const Edge& right) {
@@ -716,6 +754,8 @@ struct BenchmarkRow {
     double correctness_rate{};
     double max_abs_distance_error{};
     double checksum{};
+    std::uint64_t index_bytes{};
+    std::uint64_t original_graph_bytes{};
 };
 
 BenchmarkRow benchmark_window(
@@ -725,7 +765,8 @@ BenchmarkRow benchmark_window(
     const QueryWindow& window,
     double preprocessing_seconds,
     std::uint32_t warmup_rounds,
-    std::uint32_t repetitions) {
+    std::uint32_t repetitions,
+    std::ofstream* details = nullptr) {
     QueryEngine engine(original, index);
     double baseline_expanded = 0.0;
     double indexed_expanded = 0.0;
@@ -738,10 +779,14 @@ BenchmarkRow benchmark_window(
     double max_error = 0.0;
     std::uint64_t correct = 0;
     double checksum = 0.0;
+    std::vector<SearchResult> baseline_work;
+    std::vector<IndexedResult> indexed_work;
 
     for (const auto& query : window.queries) {
         const auto baseline = engine.baseline(query.source, query.target);
         const auto indexed = engine.indexed(query.source, query.target);
+        baseline_work.push_back(baseline);
+        indexed_work.push_back(indexed);
         const bool same =
             (std::isinf(baseline.distance) && std::isinf(indexed.distance)) ||
             std::abs(baseline.distance - indexed.distance) <= 1e-6;
@@ -808,6 +853,20 @@ BenchmarkRow benchmark_window(
     }
 
     const double query_count = static_cast<double>(window.queries.size());
+    if (details) {
+        for (std::size_t i = 0; i < window.queries.size(); ++i) {
+            double base = 0.0, indexed = 0.0;
+            for (std::uint32_t r = 0; r < repetitions; ++r) {
+                base += baseline_times[r * window.queries.size() + i];
+                indexed += indexed_times[r * window.queries.size() + i];
+            }
+            *details << method.name << ',' << window.name << ',' << window.queries[i].id
+                     << ',' << std::setprecision(12) << base / repetitions << ',' << indexed / repetitions
+                     << ',' << baseline_work[i].expanded << ',' << indexed_work[i].expanded
+                     << ',' << baseline_work[i].scanned_edges << ',' << indexed_work[i].scanned_edges << '\n';
+        }
+        details->flush();
+    }
     BenchmarkRow row;
     row.method = method.name;
     row.window = window.name;
@@ -855,7 +914,7 @@ void write_header(std::ofstream& file) {
          << "expanded_change_pct,baseline_avg_scanned_edges,indexed_avg_scanned_edges,"
          << "indexed_avg_access_scanned_edges,indexed_avg_graph_scanned_edges,"
          << "scanned_edges_change_pct,faster_query_rate_pct,correctness_rate,"
-         << "max_abs_distance_error,checksum\n";
+         << "max_abs_distance_error,checksum,index_bytes,original_graph_bytes\n";
 }
 
 void write_row(std::ofstream& file, const BenchmarkRow& row) {
@@ -872,7 +931,8 @@ void write_row(std::ofstream& file, const BenchmarkRow& row) {
          << row.indexed_avg_access_scanned_edges << ',' << row.indexed_avg_graph_scanned_edges << ','
          << row.scanned_edges_change_pct << ','
          << row.faster_query_rate_pct << ',' << row.correctness_rate << ','
-         << row.max_abs_distance_error << ',' << row.checksum << '\n';
+         << row.max_abs_distance_error << ',' << row.checksum << ','
+         << row.index_bytes << ',' << row.original_graph_bytes << '\n';
     file.flush();
 }
 
@@ -924,6 +984,8 @@ struct Options {
     std::uint32_t warmup_rounds{2};
     std::uint32_t repetitions{10};
     bool self_test{};
+    bool details{};
+    bool serialize{};
 };
 
 Options parse_options(int argc, char** argv) {
@@ -946,6 +1008,10 @@ Options parse_options(int argc, char** argv) {
             options.repetitions = static_cast<std::uint32_t>(std::stoul(value()));
         } else if (argument == "--self-test") {
             options.self_test = true;
+        } else if (argument == "--details") {
+            options.details = true;
+        } else if (argument == "--serialize") {
+            options.serialize = true;
         } else {
             throw std::runtime_error("unknown argument: " + argument);
         }
@@ -975,6 +1041,21 @@ int main(int argc, char** argv) {
             throw std::runtime_error("cannot open benchmark output: " + options.output);
         }
         write_header(output);
+        std::ofstream details;
+        if (options.details) {
+            details.open(options.output + ".details.csv");
+            if (!details) throw std::runtime_error("cannot open query details");
+            details << "method,window,query_id,baseline_ms,indexed_ms,baseline_expanded,indexed_expanded,baseline_scanned,indexed_scanned\n";
+        }
+        std::uint64_t original_bytes = 0;
+        if (options.serialize) {
+            const auto path = options.output + ".original.bin";
+            std::ofstream graph_file(path, std::ios::binary);
+            save_graph(graph_file, input.graph);
+            graph_file.close();
+            if (!graph_file) throw std::runtime_error("cannot serialize original graph");
+            original_bytes = std::filesystem::file_size(path);
+        }
         std::cout << "loaded nodes=" << input.graph.out.size()
                   << " edges=" << input.graph.edge_count
                   << " methods=" << input.methods.size()
@@ -983,6 +1064,12 @@ int main(int argc, char** argv) {
             const auto start = std::chrono::steady_clock::now();
             const auto index = build_index(input.graph, input.regions, method);
             const double preprocessing_seconds = elapsed_ms(start) / 1000.0;
+            std::uint64_t index_bytes = 0;
+            if (options.serialize) {
+                const auto path = options.output + "." + method.name + ".index.bin";
+                save_index(path, index);
+                index_bytes = std::filesystem::file_size(path);
+            }
             std::cout << "built method=" << method.name
                       << " regions=" << index.regions.size()
                       << " shortcuts=" << index.shortcut_count
@@ -990,14 +1077,17 @@ int main(int argc, char** argv) {
                       << " seconds=" << std::fixed << std::setprecision(3)
                       << preprocessing_seconds << '\n';
             for (const auto& window : input.windows) {
-                const auto row = benchmark_window(
+                auto row = benchmark_window(
                     input.graph,
                     index,
                     method,
                     window,
                     preprocessing_seconds,
                     options.warmup_rounds,
-                    options.repetitions);
+                    options.repetitions,
+                    options.details ? &details : nullptr);
+                row.index_bytes = index_bytes;
+                row.original_graph_bytes = original_bytes;
                 write_row(output, row);
                 std::cout << "complete method=" << method.name
                           << " window=" << window.name

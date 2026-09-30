@@ -1,0 +1,117 @@
+{
+  "schema": "aic.paper_supplement.20260930.v1",
+  "cities": [
+    "porto",
+    "chicago"
+  ],
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "loss_order": [
+    "rank",
+    "gain",
+    "budget",
+    "conflict"
+  ],
+  "loss_variants": {
+    "full": [
+      1.0,
+      1.0,
+      1.0,
+      0.1
+    ],
+    "no_rank": [
+      0.0,
+      1.0,
+      1.0,
+      0.1
+    ],
+    "no_gain": [
+      1.0,
+      0.0,
+      1.0,
+      0.1
+    ],
+    "no_budget": [
+      1.0,
+      1.0,
+      0.0,
+      0.1
+    ],
+    "no_conflict": [
+      1.0,
+      1.0,
+      1.0,
+      0.0
+    ]
+  },
+  "epochs": 12,
+  "cost_weights": [
+    0.0,
+    0.1,
+    0.3
+  ],
+  "fixed_k": [
+    5,
+    10,
+    18
+  ],
+  "budget_ratios_to_z0_k18": [
+    0.5,
+    1.0,
+    1.5
+  ],
+  "budget_selection": "descending score, skip conflicting or over-budget candidates; maximum 18 regions",
+  "coefficient_selection": "validation-only hard-disjoint K=3 gain under Z0 validation shortcut cost; tie lower cost then lambda; if none eligible choose minimum cost then gain",
+  "checkpoint": "existing validation-safe rule held fixed including for no_budget/no_rank; full and leave-one-out all retrained in same current CUDA environment",
+  "scope": "conditional effect of loss removal under unchanged checkpoint and hard-disjoint deployment policy, not complete component removal",
+  "training": "CUDA FP32, G3 32 layers, lr .005, decay 0, batch 4, residual alpha 1, snapshots epoch 0..12, holdout withheld",
+  "timing": "serial C++20 O3; pinned CPU; 2 warmup, 10 repeats, alternating original/index query order; no overlapping training",
+  "storage": "actual audit serialization bytes of materialized forward/reverse graph, ids, flags, region membership; original graph separately retained for endpoint access; excludes query workspaces and allocator overhead",
+  "cost_accounting": "stage wall time and training logs measured now; historical label-generation/data-preparation cost NOT reconstructed from missing logs; no complete end-to-end claim",
+  "statistics": "day-cluster query bootstrap conditional on frozen model and observed window, not seed or timing-noise confidence; old repeated timing counts are not new queries",
+  "evaluation_status": "Y/F previously opened; confirmatory ablations, NOT untouched future validation",
+  "external_index": {
+    "status": "not_queued",
+    "reason": "RoutingKit integer weights incompatible with frozen floating metric; no silent rounding or homemade implementation labeled mature baseline"
+  },
+  "inputs": {
+    "scripts/run_paper_supplement.py": "f75dcc1fc74f0de60cc64f097e8a7aa8b8ffea432cd454cb5e2a33e5babf3d2d",
+    "scripts/train_demand_field_nbfnet.py": "18ca9f5faaa52c6bf0970e2ed52192f453cebf554501063218b08f200f909630",
+    "scripts/export_g3_full_predictions.py": "e099961b1da28f79520d93c524f2155eb9ecf8228635824ffd45a93d08a0c29b",
+    "cpp/aic_cpp_online_benchmark.cpp": "048953ad991113091559e96b4e6cc4a8cc0997ba124994f9319aa83091eae8e1",
+    "scripts/export_cpp_online_benchmark.py": "ea7f65eeba1539001b19a0ebd012028cde0016c5871b1955c394e6603395d002",
+    "src/demand_field_nbfnet.py": "8b9581aff24635298c9e8bd1b1dc254ed97cb3c4f9a539d0ae1074b307e85b73",
+    "src/region_selection.py": "a1236c28325c0e500bee6312d29e355237534c1bd6f0a5abc4337fbf9ad6b928",
+    "data/processed/porto/波尔图道路节点.csv": "553ca53de50e67060683cbf5837b05512efcabb0eb50824198e1fddfc00cb7c9",
+    "data/processed/porto/波尔图道路边.csv": "fb72fbd09ebcaa6db49d5536442efac9af5395bd38b2118613b244324cdb757f",
+    "data/processed/porto/波尔图可用起终点节点查询_200米.csv": "f4f7aa33d9207a82ffc38133c216ff5f53e6addf751ff1e737ccd62225c28754",
+    "results/gnn_v2/candidate_manifest.json": "597cde2660a20a6d471c22df96bc18d253f302749ce49b89ea68c0dc947dd1cf",
+    "results/gnn_v2/label_manifest.json": "03aeb4c9ecdbbc3259958a5f8dbbe45b743676f3972e7b9f361a1f62ee6fd49f",
+    "results/gnn_v2/future_window_z0/future_label_manifest.json": "00d2c86567f1254ce82c7052e1b2364c7c76d31db3c852e1ab8f59422382ceb3",
+    "results/gnn_v2/demand_field_dataset.npz": "adaf7bcba5cc88ee6b6177812528508530204453f2409855d8e434e07ec7e535",
+    "results/gnn_v2/demand_field_dataset.json": "ff81cf2d972fc92d0780e1be6f4486ea0a55e028ab99ca42b32cf1c3cb589ef2",
+    "results/gnn_v2/region_training_labels.csv": "557867b5d7ccf83c24d975b2be11dff5f9f0d0ecd3536a2c45e0ac69103a817f",
+    "results/gnn_v2/nbfnet_propagation/train_free_baselines/predictions.csv": "abd3d3ff98fa9d36ac83a071b2e710c9929a0e2980e02e816487398a6ec58ffb",
+    "results/gnn_v2/proxy_overlap_group_split/predictions.csv": "0d14bfb7f9df6d3b89a7cf555a52a3cd27454b73655c394b6e65254a8e7c3a4b",
+    "results/gnn_v2/nbfnet_propagation/g4_frozen_evaluation/porto_shards/server1/predictions_global_spearman_seed_42.csv": "3d5ae6c7526491509a884fe4d3ab2175252b0b7b1221b2f0e50582129d3fd185",
+    "results/gnn_v2/nbfnet_propagation/g4_frozen_evaluation/porto_shards/server2/predictions_global_spearman_seed_43.csv": "968da6a9531491f0173638d11ae29db42da2dec0925cb9bedcae870c08749b6c",
+    "results/gnn_v2/nbfnet_propagation/g4_frozen_evaluation/porto_shards/server2/predictions_global_spearman_seed_44.csv": "d84489a330381faad63aee61fcb31a7a437baf2da70c3583b11d70f5caa15a4a",
+    "data/processed/chicago/chicago_road_nodes.csv": "12e99301c7e9fa527e5c48998bcfdf79c3520636d89b1271f388961605a96e02",
+    "data/processed/chicago/chicago_road_edges.csv": "0444ab45253f26a33d0f5654a85e4e24489266666b110d38a93437a97794cf15",
+    "data/processed/chicago/chicago_queries_100k.csv": "d85f831cfdee0010efac090308c9f67d628c0ca0c59a5177a3714fddd6913071",
+    "results/chicago/gnn_v2/candidate_manifest.json": "27621f1c2be51c2c9ff48a4ca063ae3cc792453a064791817709495fcc2b639c",
+    "results/chicago/gnn_v2/label_manifest.json": "25fdcdb6cf07310bf3ba46f481be3162ab6a4e639e3dc2aac134ec9f8abf036c",
+    "results/chicago/gnn_v2/future_window_z0/future_label_manifest.json": "d71d8ad615f8b6da8ddb290aaea1e31f01f61d01f4e718afe2b5aa20bab6c324",
+    "results/chicago/gnn_v2/demand_field_dataset.npz": "1fc34a0f5505d408a75a8611f56c1620912c8ddc397e39a1065d7ae9e686e72f",
+    "results/chicago/gnn_v2/demand_field_dataset.json": "f67fa3290ec254085e7bc6174a496286e4b1c53577beff0f57f831241d88c6ec",
+    "results/chicago/gnn_v2/region_training_labels.csv": "9ac34b9aff84cdc275862e7e88448ef5365835ca23a83cd3ca7ec58a31fff928",
+    "results/chicago/gnn_v2/nbfnet_propagation/train_free_baselines/predictions.csv": "0cf04f20d455904bb418bb51c75c6ae062fd77ef2aae9d7000220680a3bff134",
+    "results/chicago/gnn_v2/proxy_overlap_group_split/predictions.csv": "02df3ef71a90a4971c15c1aecdf9ebf45ab0e63e8d46f8be3e6e8b5829ac442c",
+    "results/chicago/gnn_v2/nbfnet_propagation/g4_frozen_evaluation/chicago_shards/server1/predictions_global_spearman_seed_42.csv": "2e7743ce7d5cace6aa21167286225da78ad67fad08cedd3978991030a754458a",
+    "results/chicago/gnn_v2/nbfnet_propagation/g4_frozen_evaluation/chicago_shards/server2/predictions_global_spearman_seed_43.csv": "25bb7eae9e24d278d0f6572f1c767ca2d72c3ad198e1a3eee35564defa5c1741",
+    "results/chicago/gnn_v2/nbfnet_propagation/g4_frozen_evaluation/chicago_shards/server1/predictions_global_spearman_seed_44.csv": "69175e7581d4fde87d37a818001c3f7cf1502dc3a4fa3c706749ebeedf95efba"
+  }
+}
